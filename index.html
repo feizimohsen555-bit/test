@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LRC Sync Studio | ساخت فایل زیرنویس آهنگ (LRC)</title>
+
+  <!-- Google Fonts: Vazirmatn for Persian UI, JetBrains Mono for Timestamps -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Vazirmatn', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#0b0f19',
+              card: '#131a2a',
+              elevated: '#1a2338',
+              border: '#24304a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom scrollbar for studio dark theme */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #263350;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b4f7a;
+    }
+
+    /* Smooth animations & glassmorphism */
+    .glass-card {
+      background: rgba(19, 26, 42, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .active-line-glow {
+      box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.65), 0 8px 30px -6px rgba(99, 102, 241, 0.35);
+    }
+
+    .preview-active-glow {
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.6), 0 8px 32px -4px rgba(34, 211, 238, 0.25);
+    }
+
+    /* Timeline range input reset */
+    .timeline-track {
+      touch-action: none;
+    }
+
+    /* Toast animation */
+    @keyframes slideUpFade {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 16px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+    .toast-enter {
+      animation: slideUpFade 0.25s ease-out forwards;
+    }
+
+    /* Subtle background ambient glow */
+    .ambient-bg {
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(99, 102, 241, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(34, 211, 238, 0.08) 0%, transparent 38%),
+        radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.07) 0%, transparent 45%);
+    }
+  </style>
+</head>
+<body class="bg-studio-bg text-slate-100 font-sans antialiased min-h-screen ambient-bg selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Hidden Global Audio Element -->
+  <audio id="audioPlayer" preload="metadata"></audio>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 items-center w-max max-w-[92vw]"></div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: SETUP / UPLOAD SCREEN (شروع و بارگذاری)                       -->
+  <!-- ===================================================================== -->
+  <div id="setupView" class="min-h-screen flex flex-col">
+    <!-- Top Brand Header -->
+    <header class="w-full border-b border-slate-800/70 bg-studio-bg/70 backdrop-blur-md sticky top-0 z-30">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+              <span>ساخت فایل LRC</span>
+              <span class="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">LRC Sync Studio</span>
+            </h1>
+            <p class="text-xs text-slate-400 hidden sm:block">تبدیل متن ساده آهنگ به زیرنویس زمان‌بندی‌شده استاندارد (.lrc)</p>
+          </div>
+        </div>
+        <div class="text-xs text-slate-400 hidden md:flex items-center gap-2 bg-slate-800/50 px-3 py-1.5 rounded-full border border-slate-700/60">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>پردازش کاملاً آفلاین در مرورگر شما</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Setup Content -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 flex flex-col gap-6">
+      <!-- Two-Section Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+
+        <!-- SECTION 1: AUDIO UPLOAD (بخش اول: فایل صوتی) -->
+        <section class="glass-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 flex items-center justify-center text-sm font-bold">۱</span>
+                <h2 class="text-base sm:text-lg font-bold text-white">فایل صوتی آهنگ</h2>
+              </div>
+              <span class="text-xs text-slate-400 font-mono">MP3, WAV, M4A, OGG, FLAC</span>
+            </div>
+
+            <!-- Dropzone (shown when no audio is loaded) -->
+            <div id="audioDropzone" class="relative group border-2 border-dashed border-slate-700 hover:border-indigo-500/80 rounded-2xl p-8 sm:p-10 text-center transition-all duration-200 cursor-pointer bg-slate-900/40 hover:bg-indigo-950/20">
+              <input id="audioFileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" class="hidden" />
+              <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-slate-800/80 group-hover:bg-indigo-500/20 border border-slate-700 group-hover:border-indigo-500/40 flex items-center justify-center transition-colors">
+                <svg class="w-7 h-7 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+              </div>
+              <p class="text-sm sm:text-base font-semibold text-slate-200 mb-1.5">فایل صوتی را اینجا بکشید و رها کنید</p>
+              <p class="text-xs text-slate-400 mb-4">یا برای انتخاب از دستگاه خود کلیک کنید</p>
+              <span class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600/90 hover:bg-indigo-500 text-white text-xs sm:text-sm font-medium transition shadow-md shadow-indigo-600/20">
+                انتخاب فایل صوتی
+              </span>
+            </div>
+
+            <!-- Loaded Audio Info Card (hidden initially) -->
+            <div id="audioInfoCard" class="hidden rounded-2xl bg-slate-900/70 border border-emerald-500/30 p-5 flex flex-col gap-4">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" />
+                    </svg>
+                  </div>
+                  <div class="min-w-0">
+                    <p id="audioFileName" class="text-sm sm:text-base font-bold text-white truncate" dir="auto">song.mp3</p>
+                    <div class="flex items-center gap-3 mt-1 text-xs text-slate-400">
+                      <span id="audioFileSize" class="font-mono">0 MB</span>
+                      <span>•</span>
+                      <span id="audioDurationBadge" class="font-mono text-cyan-300">00:00.00</span>
+                    </div>
+                  </div>
+                </div>
+                <button id="changeAudioBtn" type="button" class="shrink-0 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium border border-slate-700 transition">
+                  تغییر فایل
+                </button>
+              </div>
+
+              <!-- Mini Audio Preview Bar -->
+              <div class="pt-2 border-t border-slate-800">
+                <audio id="setupMiniAudio" controls class="w-full h-10 rounded-lg opacity-90"></audio>
+              </div>
+            </div>
+          </div>
+
+          <!-- Optional Metadata Accordion -->
+          <div class="rounded-xl bg-slate-900/50 border border-slate-800/90 overflow-hidden">
+            <button id="toggleMetaBtn" type="button" class="w-full px-4 py-3 flex items-center justify-between text-xs sm:text-sm font-medium text-slate-300 hover:text-white transition">
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                </svg>
+                مشخصات اختیاری آهنگ (نام آهنگ و خواننده در LRC)
+              </span>
+              <svg id="metaChevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            <div id="metaFields" class="hidden px-4 pb-4 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-800/70">
+              <div>
+                <label for="metaTitle" class="block text-xs text-slate-400 mb-1">نام آهنگ <span class="font-mono text-slate-500">[ti:]</span></label>
+                <input id="metaTitle" type="text" dir="auto" placeholder="مثلاً: شب‌های تهران" class="w-full px-3 py-2 rounded-lg bg-slate-950/70 border border-slate-700/80 focus:border-indigo-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+              </div>
+              <div>
+                <label for="metaArtist" class="block text-xs text-slate-400 mb-1">نام خواننده <span class="font-mono text-slate-500">[ar:]</span></label>
+                <input id="metaArtist" type="text" dir="auto" placeholder="مثلاً: همایون شجریان" class="w-full px-3 py-2 rounded-lg bg-slate-950/70 border border-slate-700/80 focus:border-indigo-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 2: LYRICS INPUT (بخش دوم: متن آهنگ) -->
+        <section class="glass-card rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 flex items-center justify-center text-sm font-bold">۲</span>
+              <h2 class="text-base sm:text-lg font-bold text-white">متن آهنگ</h2>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <input id="lyricsFileInput" type="file" accept=".txt,.lrc,text/plain" class="hidden" />
+              <button id="uploadLyricsBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-medium border border-slate-700 transition">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                آپلود فایل .txt / .lrc
+              </button>
+              <button id="clearLyricsBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800/70 hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 text-xs border border-slate-700/70 transition" title="پاک کردن متن">
+                پاک کردن
+              </button>
+            </div>
+          </div>
+
+          <!-- Lyrics Textarea -->
+          <div class="relative flex-1 flex flex-col">
+            <textarea
+              id="lyricsTextarea"
+              dir="auto"
+              rows="11"
+              placeholder="متن آهنگ خود را اینجا کپی و پیست کنید یا فایل متنی آپلود نمایید...&#10;&#10;هر خط به صورت خودکار به عنوان یک لاین جداگانه شناسایی می‌شود.&#10;خطوط خالی بین بندها نیز می‌توانند به عنوان فاصله/سکوت ثبت شوند."
+              class="w-full flex-1 min-h-[240px] p-4 rounded-xl bg-slate-950/70 border border-slate-700/80 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/50 focus:outline-none text-sm sm:text-base leading-relaxed text-slate-100 placeholder-slate-500 resize-y"
+            ></textarea>
+          </div>
+
+          <!-- Smart Parsing Options & Line Counter -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none group">
+              <input id="keepBlankLinesCheckbox" type="checkbox" checked class="w-4 h-4 rounded border-slate-600 bg-slate-900 text-indigo-500 focus:ring-indigo-500/40 cursor-pointer" />
+              <span class="text-xs sm:text-sm text-slate-300 group-hover:text-white transition">
+                ثبت خطوط خالی به عنوان فاصله/سکوت (بخش بی‌کلام)
+              </span>
+            </label>
+
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 border border-slate-700/80 text-xs font-medium self-start sm:self-auto">
+              <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+              <span class="text-slate-300">تعداد لاین‌های شناسایی‌شده:</span>
+              <span id="detectedLinesCount" class="font-bold text-cyan-300 font-mono">0</span>
+              <span class="text-slate-400">خط</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Primary Start CTA -->
+      <div class="flex flex-col items-center justify-center pt-2 pb-6">
+        <button id="startSyncBtn" type="button" class="w-full sm:w-auto min-w-[280px] px-8 py-4 rounded-2xl bg-gradient-to-l from-indigo-600 via-violet-600 to-cyan-600 hover:from-indigo-500 hover:via-violet-500 hover:to-cyan-500 text-white font-bold text-base sm:text-lg shadow-xl shadow-indigo-600/25 hover:shadow-indigo-500/40 active:scale-[0.99] transition-all flex items-center justify-center gap-3">
+          <span>شروع زمان‌بندی (Start)</span>
+          <svg class="w-5 h-5 rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+          </svg>
+        </button>
+        <p class="text-xs text-slate-500 mt-3 text-center">پس از شروع، با پخش آهنگ و زدن دکمه «بعدی» یا کلید Enter زمان هر خط ثبت می‌شود.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: SYNCING STUDIO (محیط زمان‌بندی)                               -->
+  <!-- ===================================================================== -->
+  <div id="studioView" class="hidden min-h-screen flex flex-col">
+
+    <!-- STICKY TOP PLAYER & TIMELINE BAR -->
+    <header class="sticky top-0 z-30 bg-studio-bg/90 backdrop-blur-xl border-b border-slate-800/90 shadow-lg shadow-black/30">
+      <div class="max-w-5xl mx-auto px-3 sm:px-6 py-3 flex flex-col gap-3">
+
+        <!-- Row 1: Navigation, Mode Switcher & Timer -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <button id="backToSetupBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-medium border border-slate-700/80 transition shrink-0">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+              <span>بازگشت / تغییر فایل</span>
+            </button>
+            <span id="studioTrackName" class="text-xs sm:text-sm font-semibold text-slate-300 truncate max-w-[140px] sm:max-w-[220px] hidden md:inline" dir="auto"></span>
+          </div>
+
+          <!-- Mode Switcher Tabs -->
+          <div class="inline-flex p-1 rounded-xl bg-slate-900 border border-slate-800">
+            <button id="modeSyncBtn" type="button" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition bg-indigo-600 text-white shadow">
+              زمان‌بندی (Sync)
+            </button>
+            <button id="modePreviewBtn" type="button" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">
+              پیش‌نمایش زنده (Preview)
+            </button>
+          </div>
+
+          <!-- Crisp Monospace Timer -->
+          <div class="flex items-center gap-1.5 font-mono text-sm sm:text-lg font-bold tracking-tight bg-slate-900/90 px-3 py-1 rounded-xl border border-slate-800" dir="ltr">
+            <span id="currentTimeDisplay" class="text-cyan-400">00:00.00</span>
+            <span class="text-slate-600 text-xs sm:text-sm">/</span>
+            <span id="totalTimeDisplay" class="text-slate-400 text-xs sm:text-sm">00:00.00</span>
+          </div>
+        </div>
+
+        <!-- Row 2: Interactive Timeline Slider with Synced Markers -->
+        <div class="w-full py-1" dir="ltr">
+          <div id="timelineTrack" class="timeline-track relative h-3.5 rounded-full bg-slate-800/90 border border-slate-700/70 cursor-pointer group select-none">
+            <!-- Filled Progress -->
+            <div id="timelineProgress" class="absolute top-0 left-0 h-full rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 pointer-events-none" style="width: 0%;"></div>
+            <!-- Synced Timestamp Markers Container -->
+            <div id="timelineMarkers" class="absolute inset-0 pointer-events-none overflow-hidden rounded-full"></div>
+            <!-- Scrubber Thumb -->
+            <div id="timelineThumb" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-white shadow-md shadow-cyan-500/50 border-2 border-indigo-500 pointer-events-none transition-transform group-hover:scale-125" style="left: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Row 3: Playback Controls -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <!-- Rewind -3s -->
+            <button id="rewindBtn" type="button" class="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-mono font-semibold border border-slate-700/80 transition active:scale-95" title="۳ ثانیه عقب (ArrowLeft)">
+              -3s
+            </button>
+
+            <!-- Play / Pause -->
+            <button id="playPauseBtn" type="button" class="px-4 sm:px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow-md shadow-indigo-600/25 transition active:scale-95 flex items-center gap-2" title="پخش / توقف (Space)">
+              <svg id="playIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <svg id="pauseIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+              </svg>
+              <span id="playPauseLabel">پخش</span>
+            </button>
+
+            <!-- Forward +3s -->
+            <button id="forwardBtn" type="button" class="px-2.5 sm:px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-mono font-semibold border border-slate-700/80 transition active:scale-95" title="۳ ثانیه جلو (ArrowRight)">
+              +3s
+            </button>
+          </div>
+
+          <!-- Speed Selector -->
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs text-slate-400 hidden sm:inline">سرعت پخش:</span>
+            <div class="inline-flex rounded-xl bg-slate-900 border border-slate-800 p-0.5" dir="ltr">
+              <button type="button" data-speed="0.5" class="speed-btn px-2 py-1 rounded-lg text-xs font-mono text-slate-400 hover:text-white transition">0.5x</button>
+              <button type="button" data-speed="0.75" class="speed-btn px-2 py-1 rounded-lg text-xs font-mono text-slate-400 hover:text-white transition">0.75x</button>
+              <button type="button" data-speed="1" class="speed-btn px-2 py-1 rounded-lg text-xs font-mono bg-slate-700 text-white font-bold transition">1x</button>
+              <button type="button" data-speed="1.25" class="speed-btn px-2 py-1 rounded-lg text-xs font-mono text-slate-400 hover:text-white transition">1.25x</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- CENTER LYRICS WORKSPACE -->
+    <main class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-6 pb-48">
+      <!-- Hint banner -->
+      <div id="workspaceHint" class="mb-4 px-4 py-2.5 rounded-xl bg-indigo-950/35 border border-indigo-500/25 text-xs text-indigo-200/90 flex flex-wrap items-center justify-between gap-2">
+        <span>روی هر خط کلیک کنید تا مکان‌نما به آن منتقل شود. برای ویرایش متن، روی خط <strong>دبل‌کلیک</strong> کنید.</span>
+        <span class="text-cyan-300/90">کلیک روی زمان هر خط = پرش به آن لحظه</span>
+      </div>
+
+      <!-- Lyrics List Container -->
+      <div id="lyricsList" class="flex flex-col gap-2.5"></div>
+    </main>
+
+    <!-- STICKY BOTTOM CONTROLS -->
+    <footer class="fixed bottom-0 inset-x-0 z-30 bg-studio-bg/95 backdrop-blur-xl border-t border-slate-800/90 shadow-[0_-10px_30px_rgba(0,0,0,0.4)]">
+      <div class="max-w-5xl mx-auto px-3 sm:px-6 py-3 flex flex-col gap-2.5">
+
+        <!-- Progress Pill + Action Buttons -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <!-- Progress Counter -->
+          <div class="flex items-center gap-2.5">
+            <div class="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700/80 text-xs font-medium flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span id="progressText" class="text-slate-200">0 از 0 خط زمان‌بندی شده</span>
+            </div>
+          </div>
+
+          <!-- Primary Sync & Export Actions -->
+          <div class="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <!-- Undo / Previous -->
+            <button id="undoBtn" type="button" class="px-3.5 sm:px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700 transition active:scale-95 flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+              </svg>
+              <span>قبلی (Undo)</span>
+            </button>
+
+            <!-- BIG TACTILE NEXT BUTTON -->
+            <button id="nextSyncBtn" type="button" class="flex-1 sm:flex-initial min-w-[170px] sm:min-w-[220px] px-5 sm:px-7 py-3 rounded-xl bg-gradient-to-l from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-sm sm:text-base font-bold shadow-lg shadow-indigo-600/30 active:scale-[0.97] transition-all flex items-center justify-center gap-2">
+              <span>بعدی / ثبت زمان (Next)</span>
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+              </svg>
+            </button>
+
+            <!-- View / Copy Raw LRC -->
+            <button id="viewLrcBtn" type="button" class="px-3.5 py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-cyan-300 text-xs sm:text-sm font-semibold border border-slate-700/80 transition active:scale-95" title="مشاهده و کپی متن LRC">
+              مشاهده / کپی
+            </button>
+
+            <!-- Download LRC -->
+            <button id="downloadLrcBtn" type="button" class="px-4 sm:px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-600/25 transition active:scale-95 flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>دانلود LRC</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Keyboard Shortcuts Legend (Desktop Only) -->
+        <div class="hidden md:flex items-center justify-center gap-5 text-[11px] text-slate-400 pt-1 border-t border-slate-800/60">
+          <span class="flex items-center gap-1.5"><kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-slate-300">Enter</kbd> / <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-slate-300">↓</kbd> ثبت زمان و خط بعدی</span>
+          <span class="flex items-center gap-1.5"><kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-slate-300">↑</kbd> / <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-slate-300">Backspace</kbd> برگشت (Undo)</span>
+          <span class="flex items-center gap-1.5"><kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-slate-300">Space</kbd> پخش / توقف</span>
+          <span class="flex items-center gap-1.5"><kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-slate-300">←</kbd> <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-slate-300">→</kbd> جابه‌جایی ۳ ثانیه</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: RAW LRC VIEW & COPY                                            -->
+  <!-- ===================================================================== -->
+  <div id="lrcModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden border border-slate-700 shadow-2xl">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          خروجی نهایی فایل LRC
+        </h3>
+        <button id="closeLrcModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-4 flex-1 overflow-auto">
+        <textarea id="rawLrcOutput" readonly dir="ltr" class="w-full h-72 sm:h-96 p-4 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs sm:text-sm text-emerald-300 leading-relaxed focus:outline-none resize-none"></textarea>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-800 flex items-center justify-end gap-2.5 bg-slate-900/50">
+        <button id="copyLrcBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold transition flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          کپی متن LRC
+        </button>
+        <button id="modalDownloadBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold transition">
+          دانلود فایل .lrc
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION JAVASCRIPT                                                -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // ===================================================================
+      // STATE MANAGEMENT
+      // ===================================================================
+      const state = {
+        audioFile: null,
+        audioUrl: null,
+        audioDuration: 0,
+        lines: [],          // Array of { id, text, isGap, time: number | null }
+        activeIndex: 0,     // Current cursor index in Sync mode
+        previewIndex: -1,   // Currently highlighted line in Preview mode
+        mode: 'sync',       // 'sync' | 'preview'
+        isPlaying: false,
+        isDraggingTimeline: false,
+        rafId: null,
+        editingLineId: null
+      };
+
+      // ===================================================================
+      // DOM ELEMENTS
+      // ===================================================================
+      const els = {
+        audioPlayer: document.getElementById('audioPlayer'),
+        toastContainer: document.getElementById('toastContainer'),
+
+        // Setup View
+        setupView: document.getElementById('setupView'),
+        audioDropzone: document.getElementById('audioDropzone'),
+        audioFileInput: document.getElementById('audioFileInput'),
+        audioInfoCard: document.getElementById('audioInfoCard'),
+        audioFileName: document.getElementById('audioFileName'),
+        audioFileSize: document.getElementById('audioFileSize'),
+        audioDurationBadge: document.getElementById('audioDurationBadge'),
+        changeAudioBtn: document.getElementById('changeAudioBtn'),
+        setupMiniAudio: document.getElementById('setupMiniAudio'),
+
+        toggleMetaBtn: document.getElementById('toggleMetaBtn'),
+        metaChevron: document.getElementById('metaChevron'),
+        metaFields: document.getElementById('metaFields'),
+        metaTitle: document.getElementById('metaTitle'),
+        metaArtist: document.getElementById('metaArtist'),
+
+        lyricsFileInput: document.getElementById('lyricsFileInput'),
+        uploadLyricsBtn: document.getElementById('uploadLyricsBtn'),
+        clearLyricsBtn: document.getElementById('clearLyricsBtn'),
+        lyricsTextarea: document.getElementById('lyricsTextarea'),
+        keepBlankLinesCheckbox: document.getElementById('keepBlankLinesCheckbox'),
+        detectedLinesCount: document.getElementById('detectedLinesCount'),
+        startSyncBtn: document.getElementById('startSyncBtn'),
+
+        // Studio View
+        studioView: document.getElementById('studioView'),
+        backToSetupBtn: document.getElementById('backToSetupBtn'),
+        studioTrackName: document.getElementById('studioTrackName'),
+        modeSyncBtn: document.getElementById('modeSyncBtn'),
+        modePreviewBtn: document.getElementById('modePreviewBtn'),
+        currentTimeDisplay: document.getElementById('currentTimeDisplay'),
+        totalTimeDisplay: document.getElementById('totalTimeDisplay'),
+
+        timelineTrack: document.getElementById('timelineTrack'),
+        timelineProgress: document.getElementById('timelineProgress'),
+        timelineMarkers: document.getElementById('timelineMarkers'),
+        timelineThumb: document.getElementById('timelineThumb'),
+
+        rewindBtn: document.getElementById('rewindBtn'),
+        playPauseBtn: document.getElementById('playPauseBtn'),
+        playIcon: document.getElementById('playIcon'),
+        pauseIcon: document.getElementById('pauseIcon'),
+        playPauseLabel: document.getElementById('playPauseLabel'),
+        forwardBtn: document.getElementById('forwardBtn'),
+        speedBtns: document.querySelectorAll('.speed-btn'),
+
+        workspaceHint: document.getElementById('workspaceHint'),
+        lyricsList: document.getElementById('lyricsList'),
+
+        progressText: document.getElementById('progressText'),
+        undoBtn: document.getElementById('undoBtn'),
+        nextSyncBtn: document.getElementById('nextSyncBtn'),
+        viewLrcBtn: document.getElementById('viewLrcBtn'),
+        downloadLrcBtn: document.getElementById('downloadLrcBtn'),
+
+        // Modal
+        lrcModal: document.getElementById('lrcModal'),
+        closeLrcModalBtn: document.getElementById('closeLrcModalBtn'),
+        rawLrcOutput: document.getElementById('rawLrcOutput'),
+        copyLrcBtn: document.getElementById('copyLrcBtn'),
+        modalDownloadBtn: document.getElementById('modalDownloadBtn')
+      };
+
+      // ===================================================================
+      // UTILITY FUNCTIONS
+      // ===================================================================
+
+      /**
+       * Format seconds strictly as MM:SS.XX (hundredths of a second)
+       */
+      function formatTime(seconds) {
+        if (!Number.isFinite(seconds) || seconds < 0) return '00:00.00';
+        const totalCentis = Math.round(seconds * 100);
+        const mins = Math.floor(totalCentis / 6000);
+        const secs = Math.floor((totalCentis % 6000) / 100);
+        const centis = totalCentis % 100;
+        return (
+          String(mins).padStart(2, '0') + ':' +
+          String(secs).padStart(2, '0') + '.' +
+          String(centis).padStart(2, '0')
+        );
+      }
+
+      /**
+       * Format file size in human-readable form
+       */
+      function formatBytes(bytes) {
+        if (!bytes) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        let i = 0;
+        let val = bytes;
+        while (val >= 1024 && i < units.length - 1) {
+          val /= 1024;
+          i++;
+        }
+        return `${val.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+      }
+
+      /**
+       * Show a sleek toast message (replaces alert)
+       */
+      function showToast(message, type = 'info') {
+        const colors = {
+          info: 'bg-slate-800/95 border-indigo-500/50 text-slate-100',
+          success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100',
+          error: 'bg-rose-950/95 border-rose-500/50 text-rose-100'
+        };
+        const toast = document.createElement('div');
+        toast.className = `toast-enter px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium backdrop-blur-md ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        els.toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => toast.remove(), 250);
+        }, 3000);
+      }
+
+      /**
+       * Smart Lyrics Parser
+       * Preserves user lines and optionally collapses consecutive blank lines into single gap lines
+       */
+      function parseLyricsText(rawText, keepBlanks) {
+        const normalized = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        const rawLines = normalized.split('\n');
+        const result = [];
+        let lastWasBlank = false;
+
+        for (let i = 0; i < rawLines.length; i++) {
+          const trimmed = rawLines[i].trim();
+          if (trimmed === '') {
+            if (keepBlanks && result.length > 0 && !lastWasBlank) {
+              result.push({
+                id: `line-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+                text: '',
+                isGap: true,
+                time: null
+              });
+              lastWasBlank = true;
+            }
+          } else {
+            result.push({
+              id: `line-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+              text: trimmed,
+              isGap: false,
+              time: null
+            });
+            lastWasBlank = false;
+          }
+        }
+
+        // Remove trailing gap line if it's at the very end
+        if (result.length > 0 && result[result.length - 1].isGap) {
+          result.pop();
+        }
+        return result;
+      }
+
+      /**
+       * Strip existing LRC timestamps & metadata when importing a .lrc file
+       */
+      function stripLrcFormatting(text) {
+        const lines = text.replace(/\r\n/g, '\n').split('\n');
+        const cleaned = [];
+        for (const line of lines) {
+          // Extract [ti:...] and [ar:...] if empty
+          const tiMatch = line.match(/^\[ti:(.*)\]$/i);
+          if (tiMatch) {
+            if (!els.metaTitle.value.trim()) els.metaTitle.value = tiMatch[1].trim();
+            continue;
+          }
+          const arMatch = line.match(/^\[ar:(.*)\]$/i);
+          if (arMatch) {
+            if (!els.metaArtist.value.trim()) els.metaArtist.value = arMatch[1].trim();
+            continue;
+          }
+          // Skip other metadata tags like [al:], [by:], [offset:]
+          if (/^\[(al|by|offset|length|re|ve):.*\]$/i.test(line.trim())) continue;
+
+          // Strip timestamps like [00:12.34]
+          const stripped = line.replace(/\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]/g, '').trim();
+          cleaned.push(stripped);
+        }
+        return cleaned.join('\n');
+      }
+
+      /**
+       * Update detected lines counter in Setup view
+       */
+      function updateDetectedCount() {
+        const parsed = parseLyricsText(els.lyricsTextarea.value, els.keepBlankLinesCheckbox.checked);
+        els.detectedLinesCount.textContent = parsed.length;
+      }
+
+      // ===================================================================
+      // AUDIO UPLOAD HANDLING
+      // ===================================================================
+      function handleAudioFile(file) {
+        if (!file) return;
+        if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|ogg|flac|aac|opus)$/i.test(file.name)) {
+          showToast('لطفاً یک فایل صوتی معتبر انتخاب کنید.', 'error');
+          return;
+        }
+
+        // Clean up previous Object URL
+        if (state.audioUrl) {
+          URL.revokeObjectURL(state.audioUrl);
+        }
+
+        state.audioFile = file;
+        state.audioUrl = URL.createObjectURL(file);
+
+        els.audioPlayer.src = state.audioUrl;
+        els.setupMiniAudio.src = state.audioUrl;
+
+        els.audioFileName.textContent = file.name;
+        els.audioFileSize.textContent = formatBytes(file.size);
+        els.audioDurationBadge.textContent = 'در حال خواندن...';
+
+        // Suggest song title from filename if metadata title is empty
+        if (!els.metaTitle.value.trim()) {
+          els.metaTitle.value = file.name.replace(/\.[^/.]+$/, '');
+        }
+
+        els.audioDropzone.classList.add('hidden');
+        els.audioInfoCard.classList.remove('hidden');
+        showToast('فایل صوتی با موفقیت بارگذاری شد.', 'success');
+      }
+
+      // Drag & Drop events for audio
+      els.audioDropzone.addEventListener('click', () => els.audioFileInput.click());
+      els.changeAudioBtn.addEventListener('click', () => els.audioFileInput.click());
+
+      els.audioFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleAudioFile(e.target.files[0]);
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach((evtName) => {
+        els.audioDropzone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.audioDropzone.classList.add('border-indigo-500', 'bg-indigo-950/30');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evtName) => {
+        els.audioDropzone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          els.audioDropzone.classList.remove('border-indigo-500', 'bg-indigo-950/30');
+        });
+      });
+
+      els.audioDropzone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer.files;
+        if (files && files[0]) {
+          handleAudioFile(files[0]);
+        }
+      });
+
+      // Audio metadata loaded
+      els.audioPlayer.addEventListener('loadedmetadata', () => {
+        state.audioDuration = els.audioPlayer.duration || 0;
+        const formatted = formatTime(state.audioDuration);
+        els.audioDurationBadge.textContent = formatted;
+        els.totalTimeDisplay.textContent = formatted;
+        renderTimelineMarkers();
+      });
+
+      // ===================================================================
+      // LYRICS INPUT HANDLING
+      // ===================================================================
+      els.uploadLyricsBtn.addEventListener('click', () => els.lyricsFileInput.click());
+
+      els.lyricsFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          let content = String(ev.target.result || '');
+          if (file.name.toLowerCase().endsWith('.lrc')) {
+            content = stripLrcFormatting(content);
+            showToast('فایل LRC بارگذاری و زمان‌بندی‌های قبلی آن پاکسازی شد.', 'info');
+          } else {
+            showToast('فایل متنی با موفقیت بارگذاری شد.', 'success');
+          }
+          els.lyricsTextarea.value = content;
+          updateDetectedCount();
+        };
+        reader.onerror = () => showToast('خطا در خواندن فایل متنی.', 'error');
+        reader.readAsText(file, 'UTF-8');
+        e.target.value = '';
+      });
+
+      els.clearLyricsBtn.addEventListener('click', () => {
+        els.lyricsTextarea.value = '';
+        updateDetectedCount();
+      });
+
+      els.lyricsTextarea.addEventListener('input', updateDetectedCount);
+      els.keepBlankLinesCheckbox.addEventListener('change', updateDetectedCount);
+
+      // Metadata accordion toggle
+      els.toggleMetaBtn.addEventListener('click', () => {
+        els.metaFields.classList.toggle('hidden');
+        els.metaChevron.classList.toggle('rotate-180');
+      });
+
+      // ===================================================================
+      // VIEW TRANSITIONS (SETUP <-> STUDIO)
+      // ===================================================================
+      els.startSyncBtn.addEventListener('click', () => {
+        if (!state.audioFile || !state.audioUrl) {
+          showToast('لطفاً ابتدا فایل صوتی آهنگ را آپلود کنید.', 'error');
+          return;
+        }
+        const parsed = parseLyricsText(els.lyricsTextarea.value, els.keepBlankLinesCheckbox.checked);
+        if (parsed.length === 0) {
+          showToast('لطفاً متن آهنگ را وارد کنید.', 'error');
+          return;
+        }
+
+        // Pause mini preview player if playing
+        els.setupMiniAudio.pause();
+
+        state.lines = parsed;
+        state.activeIndex = 0;
+        state.previewIndex = -1;
+        state.mode = 'sync';
+        els.studioTrackName.textContent = els.metaTitle.value.trim() || state.audioFile.name;
+
+        els.setupView.classList.add('hidden');
+        els.studioView.classList.remove('hidden');
+
+        els.audioPlayer.currentTime = 0;
+        updateModeUI();
+        renderLyricsList();
+        renderTimelineMarkers();
+        updateProgressCounter();
+        updateTimerUI(0);
+        scrollToActiveLine();
+      });
+
+      els.backToSetupBtn.addEventListener('click', () => {
+        pauseAudio();
+        els.studioView.classList.add('hidden');
+        els.setupView.classList.remove('hidden');
+      });
+
+      // ===================================================================
+      // AUDIO PLAYBACK & 60FPS ANIMATION LOOP
+      // ===================================================================
+      function playAudio() {
+        els.audioPlayer.play().then(() => {
+          state.isPlaying = true;
+          updatePlayButtonUI();
+          startRafLoop();
+        }).catch(() => {
+          showToast('امکان پخش فایل صوتی وجود ندارد.', 'error');
+        });
+      }
+
+      function pauseAudio() {
+        els.audioPlayer.pause();
+        state.isPlaying = false;
+        updatePlayButtonUI();
+        stopRafLoop();
+      }
+
+      function togglePlayPause() {
+        if (state.isPlaying) {
+          pauseAudio();
+        } else {
+          playAudio();
+        }
+      }
+
+      function seekAudio(targetSeconds) {
+        if (!Number.isFinite(state.audioDuration) || state.audioDuration <= 0) return;
+        const clamped = Math.max(0, Math.min(state.audioDuration, targetSeconds));
+        els.audioPlayer.currentTime = clamped;
+        updateTimerUI(clamped);
+        if (state.mode === 'preview') {
+          updatePreviewHighlight(clamped);
+        }
+      }
+
+      function updatePlayButtonUI() {
+        if (state.isPlaying) {
+          els.playIcon.classList.add('hidden');
+          els.pauseIcon.classList.remove('hidden');
+          els.playPauseLabel.textContent = 'توقف';
+        } else {
+          els.playIcon.classList.remove('hidden');
+          els.pauseIcon.classList.add('hidden');
+          els.playPauseLabel.textContent = 'پخش';
+        }
+      }
+
+      function updateTimerUI(currentTime) {
+        els.currentTimeDisplay.textContent = formatTime(currentTime);
+        if (state.audioDuration > 0 && !state.isDraggingTimeline) {
+          const pct = Math.min(100, Math.max(0, (currentTime / state.audioDuration) * 100));
+          els.timelineProgress.style.width = `${pct}%`;
+          els.timelineThumb.style.left = `${pct}%`;
+        }
+      }
+
+      function startRafLoop() {
+        stopRafLoop();
+        function tick() {
+          const now = els.audioPlayer.currentTime;
+          updateTimerUI(now);
+          if (state.mode === 'preview') {
+            updatePreviewHighlight(now);
+          }
+          if (state.isPlaying) {
+            state.rafId = requestAnimationFrame(tick);
+          }
+        }
+        state.rafId = requestAnimationFrame(tick);
+      }
+
+      function stopRafLoop() {
+        if (state.rafId !== null) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+      }
+
+      els.audioPlayer.addEventListener('ended', () => {
+        state.isPlaying = false;
+        updatePlayButtonUI();
+        stopRafLoop();
+      });
+
+      els.playPauseBtn.addEventListener('click', togglePlayPause);
+      els.rewindBtn.addEventListener('click', () => seekAudio(els.audioPlayer.currentTime - 3));
+      els.forwardBtn.addEventListener('click', () => seekAudio(els.audioPlayer.currentTime + 3));
+
+      // Playback Speed
+      els.speedBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const speed = parseFloat(btn.dataset.speed);
+          els.audioPlayer.playbackRate = speed;
+          els.speedBtns.forEach((b) => {
+            b.classList.remove('bg-slate-700', 'text-white', 'font-bold');
+            b.classList.add('text-slate-400');
+          });
+          btn.classList.add('bg-slate-700', 'text-white', 'font-bold');
+          btn.classList.remove('text-slate-400');
+        });
+      });
+
+      // Interactive Custom Timeline Scrubber (Mouse + Touch)
+      function getTimelineTimeFromEvent(clientX) {
+        const rect = els.timelineTrack.getBoundingClientRect();
+        const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+        return ratio * (state.audioDuration || 0);
+      }
+
+      function onTimelinePointerDown(e) {
+        state.isDraggingTimeline = true;
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const t = getTimelineTimeFromEvent(clientX);
+        const pct = state.audioDuration > 0 ? (t / state.audioDuration) * 100 : 0;
+        els.timelineProgress.style.width = `${pct}%`;
+        els.timelineThumb.style.left = `${pct}%`;
+        els.currentTimeDisplay.textContent = formatTime(t);
+      }
+
+      function onTimelinePointerMove(e) {
+        if (!state.isDraggingTimeline) return;
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const t = getTimelineTimeFromEvent(clientX);
+        const pct = state.audioDuration > 0 ? (t / state.audioDuration) * 100 : 0;
+        els.timelineProgress.style.width = `${pct}%`;
+        els.timelineThumb.style.left = `${pct}%`;
+        els.currentTimeDisplay.textContent = formatTime(t);
+      }
+
+      function onTimelinePointerUp(e) {
+        if (!state.isDraggingTimeline) return;
+        state.isDraggingTimeline = false;
+        const clientX = e.changedTouches ? e.changedTouches[0].clientX : e.clientX;
+        seekAudio(getTimelineTimeFromEvent(clientX));
+      }
+
+      els.timelineTrack.addEventListener('mousedown', onTimelinePointerDown);
+      window.addEventListener('mousemove', onTimelinePointerMove);
+      window.addEventListener('mouseup', onTimelinePointerUp);
+
+      els.timelineTrack.addEventListener('touchstart', onTimelinePointerDown, { passive: true });
+      window.addEventListener('touchmove', onTimelinePointerMove, { passive: true });
+      window.addEventListener('touchend', onTimelinePointerUp);
+
+      /**
+       * Render visual ticks on the timeline for every synced line
+       */
+      function renderTimelineMarkers() {
+        els.timelineMarkers.innerHTML = '';
+        if (!state.audioDuration || state.audioDuration <= 0) return;
+
+        const frag = document.createDocumentFragment();
+        state.lines.forEach((line) => {
+          if (line.time !== null) {
+            const pct = (line.time / state.audioDuration) * 100;
+            const tick = document.createElement('div');
+            tick.className = 'absolute top-0 bottom-0 w-[2px] bg-emerald-300/80';
+            tick.style.left = `${Math.min(99.8, Math.max(0, pct))}%`;
+            frag.appendChild(tick);
+          }
+        });
+        els.timelineMarkers.appendChild(frag);
+      }
+
+      // ===================================================================
+      // SYNC & PREVIEW MODES
+      // ===================================================================
+      function updateModeUI() {
+        if (state.mode === 'sync') {
+          els.modeSyncBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition bg-indigo-600 text-white shadow';
+          els.modePreviewBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+          els.workspaceHint.innerHTML = '<span>روی هر خط کلیک کنید تا مکان‌نما به آن منتقل شود. برای ویرایش متن، روی خط <strong>دبل‌کلیک</strong> کنید.</span><span class="text-cyan-300/90">کلیک روی زمان هر خط = پرش به آن لحظه</span>';
+          els.nextSyncBtn.disabled = false;
+          els.nextSyncBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        } else {
+          els.modePreviewBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition bg-cyan-600 text-white shadow';
+          els.modeSyncBtn.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+          els.workspaceHint.innerHTML = '<span>حالت <strong>پیش‌نمایش زنده (کارائوکه)</strong> فعال است. آهنگ را پخش کنید تا هماهنگی خطوط را ببینید.</span><span class="text-cyan-300/90">کلیک روی هر خط زمان‌بندی‌شده = پخش از آن لحظه</span>';
+          els.nextSyncBtn.disabled = true;
+          els.nextSyncBtn.classList.add('opacity-50', 'cursor-not-allowed');
+          updatePreviewHighlight(els.audioPlayer.currentTime);
+        }
+        renderLyricsList();
+      }
+
+      els.modeSyncBtn.addEventListener('click', () => {
+        state.mode = 'sync';
+        updateModeUI();
+        scrollToActiveLine();
+      });
+
+      els.modePreviewBtn.addEventListener('click', () => {
+        state.mode = 'preview';
+        updateModeUI();
+      });
+
+      /**
+       * In Preview mode, find and highlight the active line for current playback time
+       */
+      function updatePreviewHighlight(currentTime) {
+        let foundIndex = -1;
+        let maxTime = -1;
+
+        for (let i = 0; i < state.lines.length; i++) {
+          const t = state.lines[i].time;
+          if (t !== null && t <= currentTime + 0.05 && t >= maxTime) {
+            maxTime = t;
+            foundIndex = i;
+          }
+        }
+
+        if (foundIndex !== state.previewIndex) {
+          state.previewIndex = foundIndex;
+          renderLyricsList();
+          if (foundIndex >= 0) {
+            const el = els.lyricsList.querySelector(`[data-index="${foundIndex}"]`);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }
+      }
+
+      // ===================================================================
+      // LYRICS WORKSPACE RENDERING & INTERACTIONS
+      // ===================================================================
+      function updateProgressCounter() {
+        const syncedCount = state.lines.filter((l) => l.time !== null).length;
+        els.progressText.textContent = `${syncedCount} از ${state.lines.length} خط زمان‌بندی شده`;
+      }
+
+      function scrollToActiveLine() {
+        if (state.mode !== 'sync') return;
+        const el = els.lyricsList.querySelector(`[data-index="${state.activeIndex}"]`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+
+      function renderLyricsList() {
+        const frag = document.createDocumentFragment();
+
+        state.lines.forEach((line, index) => {
+          const isSyncActive = state.mode === 'sync' && index === state.activeIndex;
+          const isPreviewActive = state.mode === 'preview' && index === state.previewIndex;
+          const isSynced = line.time !== null;
+
+          const row = document.createElement('div');
+          row.dataset.index = index;
+          row.className = [
+            'group relative rounded-2xl px-3.5 sm:px-4 py-3 sm:py-3.5 transition-all duration-200 border flex items-center justify-between gap-3 cursor-pointer',
+            isSyncActive
+              ? 'bg-indigo-950/55 border-indigo-500/80 active-line-glow scale-[1.01]'
+              : isPreviewActive
+                ? 'bg-cyan-950/50 border-cyan-400/70 preview-active-glow scale-[1.02]'
+                : isSynced
+                  ? 'bg-slate-900/65 border-emerald-500/20 hover:border-slate-600'
+                  : 'bg-slate-900/35 border-slate-800/80 hover:border-slate-700'
+          ].join(' ');
+
+          // Left/Right side: Line number / Indicator + Text
+          const contentWrap = document.createElement('div');
+          contentWrap.className = 'flex items-center gap-3 min-w-0 flex-1';
+
+          // Index / Active Arrow Badge
+          const idxBadge = document.createElement('div');
+          idxBadge.className = [
+            'w-7 h-7 rounded-lg flex items-center justify-center text-xs font-mono shrink-0 transition-colors',
+            isSyncActive
+              ? 'bg-indigo-500 text-white font-bold shadow'
+              : isPreviewActive
+                ? 'bg-cyan-500 text-slate-950 font-bold'
+                : isSynced
+                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                  : 'bg-slate-800/80 text-slate-500'
+          ].join(' ');
+
+          if (isSyncActive) {
+            idxBadge.innerHTML = `<svg class="w-4 h-4 rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>`;
+          } else {
+            idxBadge.textContent = index + 1;
+          }
+          contentWrap.appendChild(idxBadge);
+
+          // Text or Inline Edit Input
+          if (state.editingLineId === line.id) {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.dir = 'auto';
+            input.value = line.text;
+            input.className = 'w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-indigo-400 text-white text-sm sm:text-base focus:outline-none';
+            input.addEventListener('click', (e) => e.stopPropagation());
+            input.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                e.stopPropagation();
+                finishInlineEdit(line, input.value);
+              } else if (e.key === 'Escape') {
+                e.stopPropagation();
+                state.editingLineId = null;
+                renderLyricsList();
+              }
+            });
+            input.addEventListener('blur', () => finishInlineEdit(line, input.value));
+            contentWrap.appendChild(input);
+            setTimeout(() => {
+              input.focus();
+              input.select();
+            }, 0);
+          } else {
+            const textEl = document.createElement('div');
+            textEl.dir = 'auto';
+            if (line.isGap) {
+              textEl.className = `text-xs sm:text-sm italic select-none ${isSyncActive || isPreviewActive ? 'text-cyan-300 font-semibold' : 'text-slate-500'}`;
+              textEl.textContent = '♪ فاصله / سکوت (لاین خالی)';
+            } else {
+              textEl.className = [
+                'leading-relaxed break-words flex-1 transition-all',
+                isSyncActive || isPreviewActive
+                  ? 'text-base sm:text-lg font-bold text-white'
+                  : isSynced
+                    ? 'text-sm sm:text-base text-slate-200'
+                    : 'text-sm sm:text-base text-slate-400'
+              ].join(' ');
+              textEl.textContent = line.text;
+            }
+            textEl.addEventListener('dblclick', (e) => {
+              e.stopPropagation();
+              if (!line.isGap) {
+                state.editingLineId = line.id;
+                renderLyricsList();
+              }
+            });
+            contentWrap.appendChild(textEl);
+          }
+
+          row.appendChild(contentWrap);
+
+          // Timestamp & Fine-Tune Controls
+          const controlsWrap = document.createElement('div');
+          controlsWrap.className = 'flex items-center gap-1.5 shrink-0';
+          controlsWrap.dir = 'ltr';
+
+          if (isSynced) {
+            // -0.1s nudge
+            const minusBtn = document.createElement('button');
+            minusBtn.type = 'button';
+            minusBtn.textContent = '-0.1';
+            minusBtn.title = '۰.۱ ثانیه زودتر';
+            minusBtn.className = 'hidden sm:inline-flex opacity-0 group-hover:opacity-100 focus:opacity-100 px-1.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-slate-300 transition';
+            minusBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              line.time = Math.max(0, +(line.time - 0.1).toFixed(2));
+              renderLyricsList();
+              renderTimelineMarkers();
+            });
+            controlsWrap.appendChild(minusBtn);
+
+            // Timestamp Badge (click to seek)
+            const timeBtn = document.createElement('button');
+            timeBtn.type = 'button';
+            timeBtn.textContent = `[${formatTime(line.time)}]`;
+            timeBtn.title = 'پرش به این زمان';
+            timeBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-mono text-xs font-semibold transition';
+            timeBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              seekAudio(line.time);
+              if (!state.isPlaying) playAudio();
+            });
+            controlsWrap.appendChild(timeBtn);
+
+            // +0.1s nudge
+            const plusBtn = document.createElement('button');
+            plusBtn.type = 'button';
+            plusBtn.textContent = '+0.1';
+            plusBtn.title = '۰.۱ ثانیه دیرتر';
+            plusBtn.className = 'hidden sm:inline-flex opacity-0 group-hover:opacity-100 focus:opacity-100 px-1.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-slate-300 transition';
+            plusBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const maxT = state.audioDuration || 99999;
+              line.time = Math.min(maxT, +(line.time + 0.1).toFixed(2));
+              renderLyricsList();
+              renderTimelineMarkers();
+            });
+            controlsWrap.appendChild(plusBtn);
+
+            // Clear timestamp button
+            const clearBtn = document.createElement('button');
+            clearBtn.type = 'button';
+            clearBtn.innerHTML = '&times;';
+            clearBtn.title = 'حذف زمان این خط';
+            clearBtn.className = 'w-6 h-6 rounded-md bg-slate-800/80 hover:bg-rose-500/25 text-slate-400 hover:text-rose-300 text-sm flex items-center justify-center transition';
+            clearBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              line.time = null;
+              updateProgressCounter();
+              renderLyricsList();
+              renderTimelineMarkers();
+            });
+            controlsWrap.appendChild(clearBtn);
+          } else {
+            const pendingBadge = document.createElement('span');
+            pendingBadge.className = 'px-2.5 py-1 rounded-lg bg-slate-800/60 text-slate-500 font-mono text-xs border border-slate-800';
+            pendingBadge.textContent = '--:--.--';
+            controlsWrap.appendChild(pendingBadge);
+          }
+
+          row.appendChild(controlsWrap);
+
+          // Row Click Behavior
+          row.addEventListener('click', () => {
+            if (state.mode === 'sync') {
+              state.activeIndex = index;
+              renderLyricsList();
+            } else if (line.time !== null) {
+              seekAudio(line.time);
+              if (!state.isPlaying) playAudio();
+            }
+          });
+
+          frag.appendChild(row);
+        });
+
+        els.lyricsList.innerHTML = '';
+        els.lyricsList.appendChild(frag);
+      }
+
+      function finishInlineEdit(line, newValue) {
+        const trimmed = newValue.trim();
+        if (trimmed !== '') {
+          line.text = trimmed;
+        }
+        state.editingLineId = null;
+        renderLyricsList();
+      }
+
+      // ===================================================================
+      // CORE SYNC ACTIONS: NEXT & UNDO
+      // ===================================================================
+      function triggerNextSync() {
+        if (state.mode !== 'sync' || state.lines.length === 0) return;
+
+        // If audio hasn't started yet and is paused at 0, start playing smoothly
+        if (!state.isPlaying && els.audioPlayer.currentTime === 0) {
+          playAudio();
+        }
+
+        if (state.activeIndex >= state.lines.length) {
+          showToast('تمام خطوط زمان‌بندی شدند! می‌توانید فایل LRC را دانلود کنید.', 'success');
+          return;
+        }
+
+        const currentTime = els.audioPlayer.currentTime;
+        state.lines[state.activeIndex].time = +currentTime.toFixed(2);
+
+        if (state.activeIndex < state.lines.length - 1) {
+          state.activeIndex++;
+        } else {
+          showToast('عالی! آخرین خط هم زمان‌بندی شد.', 'success');
+        }
+
+        updateProgressCounter();
+        renderLyricsList();
+        renderTimelineMarkers();
+        scrollToActiveLine();
+      }
+
+      function triggerUndoSync() {
+        if (state.mode !== 'sync' || state.lines.length === 0) return;
+
+        if (state.activeIndex > 0) {
+          // If current line already has a timestamp (e.g. last line), clear it first
+          if (state.activeIndex === state.lines.length - 1 && state.lines[state.activeIndex].time !== null) {
+            state.lines[state.activeIndex].time = null;
+          } else {
+            state.activeIndex--;
+            state.lines[state.activeIndex].time = null;
+          }
+        } else {
+          state.lines[0].time = null;
+        }
+
+        // Quick 2s rewind so user can immediately retry
+        if (els.audioPlayer.currentTime > 2) {
+          seekAudio(els.audioPlayer.currentTime - 2);
+        }
+
+        updateProgressCounter();
+        renderLyricsList();
+        renderTimelineMarkers();
+        scrollToActiveLine();
+      }
+
+      els.nextSyncBtn.addEventListener('click', triggerNextSync);
+      els.undoBtn.addEventListener('click', triggerUndoSync);
+
+      // ===================================================================
+      // LRC GENERATION, MODAL PREVIEW, COPY & DOWNLOAD
+      // ===================================================================
+      function generateLrcContent() {
+        const output = [];
+        const title = els.metaTitle.value.trim();
+        const artist = els.metaArtist.value.trim();
+
+        if (title) output.push(`[ti:${title}]`);
+        if (artist) output.push(`[ar:${artist}]`);
+        output.push('[by:LRC Sync Studio]');
+        if (output.length > 0) output.push('');
+
+        // Filter synced lines and sort cleanly by timestamp
+        const syncedLines = state.lines
+          .filter((l) => l.time !== null)
+          .sort((a, b) => a.time - b.time);
+
+        syncedLines.forEach((line) => {
+          const ts = `[${formatTime(line.time)}]`;
+          output.push(line.isGap ? `${ts} ` : `${ts}${line.text}`);
+        });
+
+        return output.join('\n');
+      }
+
+      function downloadLrcFile() {
+        const syncedCount = state.lines.filter((l) => l.time !== null).length;
+        if (syncedCount === 0) {
+          showToast('هنوز هیچ خطی زمان‌بندی نشده است!', 'error');
+          return;
+        }
+
+        const content = generateLrcContent();
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+
+        const baseName = state.audioFile
+          ? state.audioFile.name.replace(/\.[^/.]+$/, '')
+          : 'lyrics';
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${baseName}.lrc`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        showToast(`فایل ${baseName}.lrc با موفقیت دانلود شد.`, 'success');
+      }
+
+      els.downloadLrcBtn.addEventListener('click', downloadLrcFile);
+      els.modalDownloadBtn.addEventListener('click', downloadLrcFile);
+
+      els.viewLrcBtn.addEventListener('click', () => {
+        const syncedCount = state.lines.filter((l) => l.time !== null).length;
+        if (syncedCount === 0) {
+          showToast('هنوز هیچ خطی زمان‌بندی نشده است.', 'info');
+        }
+        els.rawLrcOutput.value = generateLrcContent();
+        els.lrcModal.classList.remove('hidden');
+      });
+
+      els.closeLrcModalBtn.addEventListener('click', () => {
+        els.lrcModal.classList.add('hidden');
+      });
+
+      els.lrcModal.addEventListener('click', (e) => {
+        if (e.target === els.lrcModal) {
+          els.lrcModal.classList.add('hidden');
+        }
+      });
+
+      els.copyLrcBtn.addEventListener('click', () => {
+        els.rawLrcOutput.select();
+        els.rawLrcOutput.setSelectionRange(0, 999999);
+        try {
+          const ok = document.execCommand('copy');
+          if (ok) {
+            showToast('متن LRC در حافظه کپی شد.', 'success');
+          } else {
+            throw new Error('execCommand failed');
+          }
+        } catch {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(els.rawLrcOutput.value)
+              .then(() => showToast('متن LRC در حافظه کپی شد.', 'success'))
+              .catch(() => showToast('کپی خودکار ناموفق بود؛ لطفاً متن را دستی کپی کنید.', 'error'));
+          } else {
+            showToast('کپی خودکار ناموفق بود؛ لطفاً متن را دستی کپی کنید.', 'error');
+          }
+        }
+      });
+
+      // ===================================================================
+      // KEYBOARD SHORTCUTS (STUDIO VIEW)
+      // ===================================================================
+      window.addEventListener('keydown', (e) => {
+        // Only active in Studio View and when modal is closed
+        if (els.studioView.classList.contains('hidden')) return;
+        if (!els.lrcModal.classList.contains('hidden')) {
+          if (e.key === 'Escape') els.lrcModal.classList.add('hidden');
+          return;
+        }
+
+        // Ignore if user is typing in an input or textarea
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          togglePlayPause();
+        } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          triggerNextSync();
+        } else if (e.key === 'ArrowUp' || e.key === 'Backspace') {
+          e.preventDefault();
+          triggerUndoSync();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          seekAudio(els.audioPlayer.currentTime - 3);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          seekAudio(els.audioPlayer.currentTime + 3);
+        }
+      });
+
+      // Initialize line count on load
+      updateDetectedCount();
+    })();
+  </script>
+</body>
+</html>
